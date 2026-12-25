@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  Aperture, ArrowUpRight, Check, CircleHelp, Copy, Gift, Hand, ImagePlus, Images,
+  Aperture, ArrowUpRight, Check, CircleHelp, Copy, Download, Gift, Hand, Image, ImagePlus, Images,
   Loader2, Mouse, Music2, Pause, PenLine, Play, Settings2, Share2, Snowflake, Sparkles, Trash2,
   TreePine, Upload, X,
 } from 'lucide-react'
@@ -10,6 +10,7 @@ import { defaultTrack, useSound } from './sound'
 import { HandController } from './hand'
 import { Intro } from './intro'
 import { createShareLink, loadGift, loadGiftAudio } from './share'
+import { generateInvitationPoster } from './poster'
 import './styles.css'
 
 const lite=new URLSearchParams(location.search).has('lite')
@@ -129,12 +130,14 @@ function Panel({kind,close,children}) {
   </dialog>
 }
 
-function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,onClose}) {
+function BlessingForm({name,message,photos,allPhotos,removed,audioFile,audioTitle,onSave,onClose}) {
   const [draftName,setDraftName]=useState(name)
   const [draftMessage,setDraftMessage]=useState(message)
   const [link,setLink]=useState('')
   const [sharedAudio,setSharedAudio]=useState(false)
   const [busy,setBusy]=useState(false)
+  const [posterBusy,setPosterBusy]=useState(false)
+  const [poster,setPoster]=useState(null)
   const [progress,setProgress]=useState('')
   const [notice,setNotice]=useState('')
   const [copied,setCopied]=useState(false)
@@ -143,34 +146,93 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
   const nextName=()=>draftName.trim().replace(/\s+/g,' ')
   const nextMessage=()=>draftMessage.trim().replace(/\s+/g,' ')||defaultMessage
   const preview=(nextName()?nextName()+'，':'')+nextMessage()
-  async function generate() {
-    setBusy(true); setNotice(''); setLink(''); setCopied(false); setSharedAudio(false)
+  const isDefaultState=()=>nextName()===defaultName && nextMessage()===defaultMessage && !photos.length && !removed.length && !audioFile
+  async function createLinkInternal() {
     const payload={name:nextName(),message:nextMessage()}
     onSave(payload)
+    const result=await createShareLink({
+      ...payload,removed,photos,audioFile,
+      onProgress:(index,total)=>setProgress(`正在压缩照片 ${index}/${total}`),
+      onAudioProgress:message=>setProgress(message),
+    })
+    setLink(result.url)
+    setSharedAudio(result.hasAudio)
+    setProgress('')
+    return result.url
+  }
+  function formatShareError(error) {
+    const messages={
+      unavailable:'分享服务未启用：请通过 Cloudflare Pages（需 KV）或 Netlify 部署后再试。',
+      network:'网络连接失败，请稍后重试。',
+      'photo-too-large':'有照片体积过大，请换一张再试。',
+      'too-large':'照片总大小超出限制，请减少照片数量。',
+      'audio-too-large':'音乐文件超过 5MB，无法同步。请换一首更小的文件。',
+      'audio-failed':'音乐上传失败，链接未生成，请重试。',
+      failed:'生成失败，请稍后重试。',
+    }
+    return messages[error.message]||'生成失败，请稍后重试。'
+  }
+  async function generate() {
+    setBusy(true); setNotice(''); setLink(''); setPoster(null); setCopied(false); setSharedAudio(false)
     try {
-      const result=await createShareLink({
-        ...payload,removed,photos,audioFile,
-        onProgress:(index,total)=>setProgress(`正在压缩照片 ${index}/${total}`),
-        onAudioProgress:message=>setProgress(message),
-      })
-      setLink(result.url)
-      setSharedAudio(result.hasAudio)
-      setProgress('')
+      await createLinkInternal()
     } catch(error) {
-      const messages={
-        unavailable:'分享服务未启用：请通过 Cloudflare Pages（需 KV）或 Netlify 部署后再试。',
-        network:'网络连接失败，请稍后重试。',
-        'photo-too-large':'有照片体积过大，请换一张再试。',
-        'too-large':'照片总大小超出限制，请减少照片数量。',
-        'audio-too-large':'音乐文件超过 5MB，无法同步。请换一首更小的文件。',
-        'audio-failed':'音乐上传失败，链接未生成，请重试。',
-        failed:'生成失败，请稍后重试。',
-      }
-      setNotice(messages[error.message]||'生成失败，请稍后重试。')
+      setNotice(formatShareError(error))
       setProgress('')
     } finally {
       setBusy(false)
     }
+  }
+  async function buildPoster() {
+    setPosterBusy(true); setNotice('')
+    try {
+      let targetUrl=link
+      if(!targetUrl) {
+        if(isDefaultState()) {
+          targetUrl=`${location.origin}${location.pathname}`
+        } else {
+          setProgress('正在生成专属分享链接…')
+          try {
+            targetUrl=await createLinkInternal()
+          } catch(error) {
+            setNotice(formatShareError(error))
+            setProgress('')
+            return
+          }
+        }
+      }
+      setProgress('正在绘制专属圣诞邀请海报…')
+      const result=await generateInvitationPoster({
+        name:nextName(),
+        message:nextMessage(),
+        url:targetUrl,
+        photos:allPhotos,
+      })
+      setPoster(result)
+      setProgress('')
+    } catch {
+      setNotice('海报生成失败，请稍后重试。')
+      setProgress('')
+    } finally {
+      setPosterBusy(false)
+    }
+  }
+  function downloadPoster() {
+    if(!poster?.dataUrl)return
+    const a=document.createElement('a')
+    a.href=poster.dataUrl
+    a.download=poster.filename||'极光圣诞邀请海报.jpg'
+    document.body.append(a)
+    a.click()
+    a.remove()
+  }
+  async function sharePoster() {
+    if(!poster?.blob)return downloadPoster()
+    const file=new File([poster.blob],poster.filename||'极光圣诞邀请海报.jpg',{type:'image/jpeg'})
+    if(navigator.canShare?.({files:[file]})) {
+      try { await navigator.share({title:'送给你的极光圣诞树',text:preview,files:[file]}); return } catch {}
+    }
+    downloadPoster()
   }
   async function copyLink() {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(()=>setCopied(false),1800) }
@@ -184,10 +246,10 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
     <section className="panel-section">
       <h3>祝福对象</h3>
       <input ref={field} className="text-field" value={draftName} maxLength={24}
-        placeholder="输入名字（可留空）" autoComplete="off" onChange={event=>setDraftName(event.target.value)}/>
+        placeholder="输入名字（可留空）" autoComplete="off" onChange={event=>{setDraftName(event.target.value);setLink('');setPoster(null)}}/>
       <h3 className="field-title">祝福语</h3>
       <textarea className="text-field" value={draftMessage} maxLength={60} rows={3}
-        placeholder="写下想对朋友说的话" onChange={event=>setDraftMessage(event.target.value)}/>
+        placeholder="写下想对朋友说的话" onChange={event=>{setDraftMessage(event.target.value);setLink('');setPoster(null)}}/>
       <p className="name-preview">{preview}</p>
       <div className="name-actions">
         <button type="button" className="secondary" onClick={()=>{onSave({name:nextName(),message:nextMessage()});onClose()}}>
@@ -197,11 +259,16 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
     </section>
     <section className="panel-section">
       <h3>分享给朋友</h3>
-      <p className="share-hint">把祝福语和相册里的 {photos.length} 张照片打包成一个链接，朋友点开就能看到你的圣诞树。链接 30 天内有效。</p>
+      <p className="share-hint">可为不同朋友定制专属称呼、祝福语和相册。生成独立链接或带二维码的邀请海报，彼此互不影响（链接 30 天内有效）。</p>
       <p className="share-hint">{audioFile?`会同步当前音乐：${audioTitle}${audioFile.size>5*1024*1024?'（超过 5MB，无法同步）':''}`:'没有上传自定义音乐，朋友会听到默认曲目。'}</p>
-      <button type="button" className="primary share-generate" onClick={generate} disabled={busy}>
-        {busy?<Loader2 className="share-spin" size={16}/>:<Share2 size={16}/>}{busy?'正在生成…':'生成分享链接'}
-      </button>
+      <div className="share-buttons">
+        <button type="button" className="primary share-generate" onClick={buildPoster} disabled={busy||posterBusy}>
+          {posterBusy?<Loader2 className="share-spin" size={16}/>:<Image size={16}/>}{posterBusy?'正在生成海报…':'生成专属邀请海报（带二维码）'}
+        </button>
+        <button type="button" className="secondary share-generate" onClick={generate} disabled={busy||posterBusy}>
+          {busy?<Loader2 className="share-spin" size={16}/>:<Share2 size={16}/>}{busy?'正在生成…':'仅生成分享链接'}
+        </button>
+      </div>
       {progress&&<p className="notice">{progress}</p>}
       {link&&<div className="share-result">
         <input readOnly value={link} onFocus={event=>event.target.select()} aria-label="分享链接"/>
@@ -210,9 +277,16 @@ function BlessingForm({name,message,photos,removed,audioFile,audioTitle,onSave,o
         </button>
         {navigator.share&&<button type="button" className="secondary" onClick={shareLink}><Share2 size={15}/>分享</button>}
       </div>}
-      {link&&<p className="notice">已包含 {photos.length} 张照片{sharedAudio?'和 1 首音乐':''}。</p>}
+      {link&&<p className="notice">已生成专属链接（含当前相册 {allPhotos.length} 张照片{sharedAudio?'和 1 首自定义音乐':''}）。</p>}
+      {poster&&<div className="poster-box">
+        <img className="poster-preview" src={poster.dataUrl} alt="专属圣诞邀请海报"/>
+        <p className="share-hint poster-tip">手机/微信可直接长按上方海报保存或转发，好友长按识别二维码即可点亮圣诞树。</p>
+        <div className="poster-actions">
+          <button type="button" className="primary" onClick={downloadPoster}><Download size={15}/>保存海报图片</button>
+          {navigator.share&&<button type="button" className="secondary" onClick={sharePoster}><Share2 size={15}/>系统分享</button>}
+        </div>
+      </div>}
       {notice&&<p className="notice">{notice}</p>}
-      {!photos.length&&<p className="notice">相册里还没有照片，链接只会带上祝福语。</p>}
     </section>
   </div>
 }
@@ -452,7 +526,7 @@ function App() {
       {panel&&<Panel key={panel} kind={panel} close={()=>setPanel(null)}>
         {panel==='settings'&&<Settings settings={settings} setSettings={setSettings} mode={mode} setMode={setMode} sound={sound}/>}
         {panel==='gallery'&&<Gallery items={photos} upload={uploadPhotos} remove={deletePhoto} notice={notice} readOnly={giftActive}/>}
-        {panel==='name'&&<BlessingForm name={name} message={message} photos={uploads} removed={removed} audioFile={sound.file} audioTitle={sound.title} onSave={saveBlessing} onClose={()=>setPanel(null)}/>}
+        {panel==='name'&&<BlessingForm name={name} message={message} photos={uploads} allPhotos={photos} removed={removed} audioFile={sound.file} audioTitle={sound.title} onSave={saveBlessing} onClose={()=>setPanel(null)}/>}
         {panel==='help'&&<Help/>}
       </Panel>}
     </>}
