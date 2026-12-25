@@ -133,6 +133,7 @@ button svg{flex:none}
 .gallery-panel p,.notice,.help-list p{font-size:13px;line-height:1.6;color:#c1d3d2}
 .notice{color:#f5cb94!important;margin:8px 0 0}
 .gallery-grid{margin-top:15px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gallery-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .gallery-tile{position:relative;margin:0;aspect-ratio:1;border:5px solid #e7d9bd;border-radius:5px;background:#172d35;overflow:hidden}
 .gallery-tile img{display:block;width:100%;height:100%;object-fit:cover}
 .remove-photo{position:absolute;top:5px;right:5px;width:33px;height:33px;display:grid;place-items:center;border:1px solid #ffffff69;border-radius:6px;background:#091721e8;color:#fff0d7}

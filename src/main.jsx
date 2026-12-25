@@ -21,7 +21,7 @@ const initialSettings={
 const emptyHand={x:.5,y:.5,present:false,gesture:'idle'}
 const defaultName='宝宝'
 const defaultMessage='圣诞快乐，愿今夜的极光与星辰永远照亮你'
-const storageKeys={name:'aurora-noel:name',message:'aurora-noel:message',removed:'ct_removed_defaults'}
+const storageKeys={name:'aurora-noel:name',message:'aurora-noel:message',removed:'aurora-noel:removed-v2'}
 let sceneModule
 const loadScene=()=>sceneModule??=import('./scene')
 
@@ -291,10 +291,13 @@ function BlessingForm({name,message,photos,allPhotos,removed,audioFile,audioTitl
   </div>
 }
 
-function Gallery({items,upload,remove,notice,readOnly}) {
+function Gallery({items,upload,remove,restoreDefaults,canRestore,notice,readOnly}) {
   return <div className="gallery-panel">
     <p>{readOnly?'这是好友分享的相册，照片不会保存到你的浏览器。':'添加照片后，相框会出现在树旁。照片仅保存在当前浏览器。'}</p>
-    {!readOnly&&<FileButton accept="image/jpeg,image/png,image/webp" multiple onFiles={upload}><ImagePlus size={16}/> 上传照片</FileButton>}
+    {!readOnly&&<div className="gallery-actions">
+      <FileButton accept="image/jpeg,image/png,image/webp" multiple onFiles={upload}><ImagePlus size={16}/> 上传照片</FileButton>
+      {canRestore&&<button type="button" className="secondary" onClick={restoreDefaults}>恢复默认照片</button>}
+    </div>}
     {notice&&<p className="notice" role="status">{notice}</p>}
     <div className="gallery-grid">
       {items.map(item=><figure className="gallery-tile" key={item.id}>
@@ -457,6 +460,10 @@ function App() {
     photoUrls.current.delete(item.url)
     URL.revokeObjectURL(item.url)
   }
+  function restoreDefaultPhotos() {
+    setRemoved([])
+    localWrite(storageKeys.removed,[])
+  }
   function saveBlessing(next) {
     const value=(next.name||'').trim().replace(/\s+/g,' ')
     const wish=(next.message||'').trim().replace(/\s+/g,' ')||defaultMessage
@@ -530,7 +537,7 @@ function App() {
       {error&&<div className="world-error" role="alert"><Aperture size={21}/> 当前设备无法打开 3D 场景。请检查浏览器的 WebGL 支持。<a href="?lite">试用轻量模式</a></div>}
       {panel&&<Panel key={panel} kind={panel} close={()=>setPanel(null)}>
         {panel==='settings'&&<Settings settings={settings} setSettings={setSettings} mode={mode} setMode={setMode} sound={sound}/>}
-        {panel==='gallery'&&<Gallery items={photos} upload={uploadPhotos} remove={deletePhoto} notice={notice} readOnly={giftActive}/>}
+        {panel==='gallery'&&<Gallery items={photos} upload={uploadPhotos} remove={deletePhoto} restoreDefaults={restoreDefaultPhotos} canRestore={removed.length>0} notice={notice} readOnly={giftActive}/>}
         {panel==='name'&&<BlessingForm name={name} message={message} photos={uploads} allPhotos={photos} removed={removed} audioFile={sound.file} audioTitle={sound.title} onSave={saveBlessing} onClose={()=>setPanel(null)}/>}
         {panel==='help'&&<Help/>}
       </Panel>}

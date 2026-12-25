@@ -19,14 +19,14 @@ export function photoStorage(action, value) {
 }
 
 const builtInPhotos = [
-  { id: 'default-1', name: '极光雪夜木屋', file: 'photos/photo-01.jpg' },
-  { id: 'default-2', name: '极光蒸汽列车', file: 'photos/photo-02.jpg' },
-  { id: 'default-3', name: '雪夜圣诞集市', file: 'photos/photo-03.jpg' },
-  { id: 'default-4', name: '极光雪原驯鹿', file: 'photos/photo-04.jpg' },
-  { id: 'default-5', name: '圣诞雪花水晶球', file: 'photos/photo-05.jpg' },
-  { id: 'default-6', name: '圣诞夜热可可', file: 'photos/photo-06.jpg' },
-  { id: 'default-7', name: '松果花环烛光', file: 'photos/photo-07.jpg' },
-  { id: 'default-8', name: '壁炉圣诞礼盒', file: 'photos/photo-08.jpg' },
+  { id: 'xmas-1', name: '极光雪夜木屋', file: 'photos/photo-01.jpg' },
+  { id: 'xmas-2', name: '极光蒸汽列车', file: 'photos/photo-02.jpg' },
+  { id: 'xmas-3', name: '雪夜圣诞集市', file: 'photos/photo-03.jpg' },
+  { id: 'xmas-4', name: '极光雪原驯鹿', file: 'photos/photo-04.jpg' },
+  { id: 'xmas-5', name: '圣诞雪花水晶球', file: 'photos/photo-05.jpg' },
+  { id: 'xmas-6', name: '圣诞夜热可可', file: 'photos/photo-06.jpg' },
+  { id: 'xmas-7', name: '松果花环烛光', file: 'photos/photo-07.jpg' },
+  { id: 'xmas-8', name: '壁炉圣诞礼盒', file: 'photos/photo-08.jpg' },
 ]
 
 export function defaultPhotos() {
