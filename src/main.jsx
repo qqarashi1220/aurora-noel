@@ -333,15 +333,20 @@ function App() {
   const [notice,setNotice]=useState('')
   const [gift,setGift]=useState(null)
   const [giftState,setGiftState]=useState('idle')
+  const hasGiftParam=Boolean(new URLSearchParams(location.search).get('gift'))
   const view=useRef(null), world=useRef(null), hand=useRef(emptyHand), audio=useRef(0), photoUrls=useRef(new Set())
   const sound=useSound(audio)
   const giftActive=Boolean(gift)
-  const displayName=giftActive?gift.name:name
-  const displayMessage=giftActive?gift.message:message
+  const displayName=giftActive?gift.name:(hasGiftParam?'':name)
+  const displayMessage=giftActive?gift.message:(hasGiftParam?'愿今夜的极光与星辰永远照亮你':message)
   const activeRemoved=giftActive?gift.removed:removed
   const photos=[...defaults.filter(item=>!activeRemoved.includes(item.id)),...(giftActive?gift.photos:uploads)]
   const sceneSettings=useRef(null)
   sceneSettings.current={settings,photos,mode}
+
+  useEffect(()=>{
+    document.title=displayName?`送给${displayName}的极光圣诞树 · Merry Christmas`:'送给你的极光圣诞树 · Merry Christmas'
+  },[displayName])
 
   useEffect(()=>{loadScene().catch(()=>{})},[])
 
